@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import { SpeedResultState } from "../components/exercise/ExerciseStates";
+import { ExercisePageLayout } from "../components/exercise/ExercisePageLayout";
 import { NoteExerciseView } from "../components/exercise/NoteExerciseView";
 import { ReadingZoneControl } from "../components/exercise/ReadingZoneControl";
+import { AppButton } from "../components/ui/AppButton";
+import { CLEF_LABELS } from "../domain/notes";
 import { getReviewNotes, type QuizMode } from "../domain/quiz";
 import { useNoteExerciseSession } from "../hooks/useNoteExerciseSession";
 import { useProgress } from "../hooks/useProgress";
@@ -37,11 +40,11 @@ function NoteExercisePage({ mode }: { mode: QuizMode }) {
     onChallengeComplete: (answers, id) => practice.completeSeries({ id, score: answers.filter((answer) => answer.isCorrect).length, total: answers.length }),
   });
   const reviewNotes = mode === "review"
-    ? getReviewNotes(activeClef, progress, activeReadingZone)
+    ? getReviewNotes(session.question.note.clef, progress, session.questionReadingZone)
     : [];
 
   if (mode === "challenge" && session.challengeFinished) {
-    return <ResultPage answers={session.answers} onRestart={session.restartChallenge} reward={<PracticeReward summary={practice.summary} total={10} perfect={session.answers.every((answer) => answer.isCorrect)} storageAvailable={practice.storageAvailable && storageAvailable} />} />;
+    return <ResultPage answers={session.answers} onRestart={session.restartChallenge} readingZone={session.questionReadingZone} recordNoteAnswer={recordNoteAnswer} reward={<PracticeReward summary={practice.summary} total={10} perfect={session.answers.every((answer) => answer.isCorrect)} storageAvailable={practice.storageAvailable && storageAvailable} />} />;
   }
 
   if (mode === "speed" && session.speedFailure) {
@@ -54,11 +57,22 @@ function NoteExercisePage({ mode }: { mode: QuizMode }) {
     );
   }
 
+  if (mode === "speed" && session.speedPaused) {
+    return (
+      <ExercisePageLayout eyebrow={`Vitesse · ${CLEF_LABELS[session.question.note.clef]}`} title="Une petite pause" className="journey-page">
+        <section className="journey-card">
+          <p>Le chrono est en pause. Tu reprends la même note avec le temps qui te restait.</p>
+          <AppButton tone="plum" autoFocus onClick={session.resumeSpeed}>Reprendre la série</AppButton>
+        </section>
+      </ExercisePageLayout>
+    );
+  }
+
   return (
     <NoteExerciseView
       mode={mode}
-      activeClef={activeClef}
-      activeReadingZone={activeReadingZone}
+      activeClef={session.question.note.clef}
+      activeReadingZone={mode === "training" || mode === "review" ? activeReadingZone : session.questionReadingZone}
       readingZoneControl={mode === "training" || mode === "review" ? (
         <ReadingZoneControl
           mode={mode}

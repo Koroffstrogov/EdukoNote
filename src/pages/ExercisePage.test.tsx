@@ -2,7 +2,7 @@
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEmptyProgress, PROGRESS_STORAGE_KEY, recordAnswer, type ProgressState } from "../domain/progress";
+import { createEmptyProgress, PROGRESS_STORAGE_KEY, recordAnswer, setActiveClef, type ProgressState } from "../domain/progress";
 import { createDefaultSettings, SETTINGS_STORAGE_KEY, type SettingsState } from "../domain/settings";
 import { ExercisePage } from "./ExercisePage";
 
@@ -10,6 +10,27 @@ beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState({}, "", "/exercise?mode=training");
   vi.spyOn(Math, "random").mockReturnValue(0);
+});
+
+it.each(["challenge", "speed"])("keeps the current %s in its clef after an external switch", (mode) => {
+  window.history.replaceState({}, "", `/exercise?mode=${mode}`);
+  render(<ExercisePage />);
+  const switchedProgress = setActiveClef(readProgress(), "bass");
+  const otherTabProgress = JSON.stringify(switchedProgress);
+  window.localStorage.setItem(PROGRESS_STORAGE_KEY, otherTabProgress);
+  fireEvent(window, new StorageEvent("storage", { key: PROGRESS_STORAGE_KEY, newValue: otherTabProgress }));
+
+  expect(screen.getByText(/Clé de Sol · Tout/)).toBeTruthy();
+  expect(screen.getByRole("img", { name: /clé de sol.*ligne supplémentaire 1 sous/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Do" }));
+  if (mode === "challenge") fireEvent.click(screen.getByRole("button", { name: "Note suivante" }));
+
+  const saved = readProgress();
+  expect(saved.activeClef).toBe("bass");
+  expect(saved.clefs.treble.notes.do4).toMatchObject({ views: 1, correct: 1 });
+  expect(saved.clefs.treble.recentHistory).toContain("do4");
+  expect(saved.clefs.bass).toEqual(switchedProgress.clefs.bass);
+  expect(screen.getByRole("img", { name: /clé de sol/ })).toBeTruthy();
 });
 
 afterEach(() => {

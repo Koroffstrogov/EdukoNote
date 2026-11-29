@@ -29,8 +29,8 @@ describe("useNoteExerciseSession speed mode", () => {
     });
 
     expect(recordNoteAnswer).toHaveBeenCalledTimes(1);
-    expect(recordNoteAnswer).toHaveBeenCalledWith(answeredNote.id, true);
-    expect(recordRecentNote).toHaveBeenCalledWith(answeredNote.id);
+    expect(recordNoteAnswer).toHaveBeenCalledWith(answeredNote.id, true, "treble");
+    expect(recordRecentNote).toHaveBeenCalledWith(answeredNote.id, "treble");
     expect(result.current.speedScore).toBe(1);
     expect(result.current.speedFailure).toBeNull();
     expect(result.current.question.id).not.toContain(answeredNote.id);
@@ -50,8 +50,8 @@ describe("useNoteExerciseSession speed mode", () => {
     });
 
     expect(recordNoteAnswer).toHaveBeenCalledTimes(1);
-    expect(recordNoteAnswer).toHaveBeenCalledWith(answeredNote.id, false);
-    expect(recordRecentNote).toHaveBeenCalledWith(answeredNote.id);
+    expect(recordNoteAnswer).toHaveBeenCalledWith(answeredNote.id, false, "treble");
+    expect(recordRecentNote).toHaveBeenCalledWith(answeredNote.id, "treble");
     expect(result.current.speedFailure).toEqual({
       reason: "incorrect",
       noteId: answeredNote.id,
@@ -69,7 +69,7 @@ describe("useNoteExerciseSession speed mode", () => {
     });
 
     expect(recordNoteAnswer).toHaveBeenCalledTimes(1);
-    expect(recordNoteAnswer).toHaveBeenCalledWith(timedOutNote.id, false);
+    expect(recordNoteAnswer).toHaveBeenCalledWith(timedOutNote.id, false, "treble");
     expect(recordRecentNote).toHaveBeenCalledTimes(1);
     expect(result.current.speedFailure).toEqual({
       reason: "timeout",
@@ -107,8 +107,8 @@ describe("useNoteExerciseSession speed mode", () => {
     });
 
     expect(recordNoteAnswer).toHaveBeenCalledTimes(1);
-    expect(recordNoteAnswer).toHaveBeenCalledWith(expiredNote.id, false);
-    expect(recordRecentNote).toHaveBeenCalledWith(expiredNote.id);
+    expect(recordNoteAnswer).toHaveBeenCalledWith(expiredNote.id, false, "treble");
+    expect(recordRecentNote).toHaveBeenCalledWith(expiredNote.id, "treble");
     expect(result.current.speedScore).toBe(0);
     expect(result.current.speedFailure).toEqual({
       reason: "timeout",
@@ -116,6 +116,38 @@ describe("useNoteExerciseSession speed mode", () => {
       correctLabel: expiredNote.answerLabel,
       selectedLabel: null,
     });
+  });
+
+  it.each(["blur", "pagehide", "visibilitychange"])("preserves the remaining time and note on %s", (eventName) => {
+    const { result, recordNoteAnswer, recordRecentNote } = renderSpeedSession();
+    const question = result.current.question;
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    act(() => {
+      vi.advanceTimersByTime(750);
+      if (eventName === "visibilitychange") {
+        visibility.mockReturnValue("hidden");
+        document.dispatchEvent(new Event(eventName));
+      } else {
+        window.dispatchEvent(new Event(eventName));
+      }
+      vi.advanceTimersByTime(20_000);
+      result.current.selectAnswer(question.note.answerLabel);
+    });
+    expect(result.current.speedPaused).toBe(true);
+    expect(result.current.speedTimeLeftMs).toBe(SPEED_INITIAL_TIME_SECONDS * 1000 - 750);
+    expect(result.current.question).toBe(question);
+    expect(result.current.speedFailure).toBeNull();
+    expect(recordNoteAnswer).not.toHaveBeenCalled();
+    expect(recordRecentNote).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue("visible");
+    act(() => { result.current.resumeSpeed(); });
+    expect(result.current.speedPaused).toBe(false);
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(result.current.speedTimeLeftMs).toBeLessThan(SPEED_INITIAL_TIME_SECONDS * 1000 - 750);
+    act(() => { result.current.selectAnswer(question.note.answerLabel); });
+    expect(recordNoteAnswer).toHaveBeenCalledExactlyOnceWith(question.note.id, true, "treble");
+    expect(result.current.speedScore).toBe(1);
   });
 
   it("fully resets a failed speed session", () => {

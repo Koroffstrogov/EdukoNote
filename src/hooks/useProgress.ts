@@ -67,8 +67,8 @@ export function useProgress() {
     setProgress((currentProgress) => recordAnswer(currentProgress, clef ?? currentProgress.activeClef, noteId, isCorrect, at));
   }, []);
 
-  const recordRecentNote = useCallback((noteId: NoteId) => {
-    setProgress((currentProgress) => recordRecentQuestion(currentProgress, currentProgress.activeClef, noteId));
+  const recordRecentNote = useCallback((noteId: NoteId, clef?: Clef) => {
+    setProgress((currentProgress) => recordRecentQuestion(currentProgress, clef ?? currentProgress.activeClef, noteId));
   }, []);
 
   const resetStoredProgress = useCallback(() => {

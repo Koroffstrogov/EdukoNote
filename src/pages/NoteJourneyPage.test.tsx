@@ -60,6 +60,26 @@ describe("daily reading journey", () => {
     expect(screen.getByRole("button", { name: "Une autre série, pour le plaisir" })).toBeTruthy();
   });
 
+  it.each(["daily", "challenge"])("replays only the missed notes from the %s result", (mode) => {
+    window.history.replaceState({}, "", mode === "daily" ? "/journey?play=daily" : "/exercise?mode=challenge");
+    render(mode === "daily" ? <NoteJourneyPage /> : <ExercisePage />);
+    const missedId = screen.getByTestId("displayed-note").textContent! as NoteDefinition["id"];
+    playSeries(10, true);
+    const daysBeforeReview = storedDays();
+    const viewsBeforeReview = storedNotes().clefs.treble.notes[missedId]!.views;
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoir mes notes" }));
+    expect(screen.getByRole("progressbar", { name: "Question 1 sur 1" })).toBeTruthy();
+    expect(screen.getByTestId("displayed-note").textContent).toBe(missedId);
+    const correctLabel = screen.getByTestId("displayed-note").getAttribute("data-answer")!;
+    fireEvent.click(screen.getByRole("button", { name: correctLabel }));
+    fireEvent.click(screen.getByRole("button", { name: "Terminer la révision" }));
+
+    expect(screen.getByLabelText("Score 9 sur 10")).toBeTruthy();
+    expect(storedNotes().clefs.treble.notes[missedId]).toMatchObject({ views: viewsBeforeReview + 1, needsReview: false });
+    expect(storedDays()).toEqual(daysBeforeReview);
+  });
+
   it("rewards 10/10 and another same-day series without adding another day", () => {
     window.history.replaceState({}, "", "/journey?play=daily");
     render(<StrictMode><NoteJourneyPage /></StrictMode>);

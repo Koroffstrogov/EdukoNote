@@ -8,6 +8,7 @@ type ExercisePageLayoutProps = {
   contextAction?: ReactNode;
   className?: string;
   navLabel?: string;
+  onExit?: () => void;
   children: ReactNode;
 };
 
@@ -17,13 +18,14 @@ export function ExercisePageLayout({
   contextAction,
   className = "",
   navLabel = "Quitter",
+  onExit,
   children,
 }: ExercisePageLayoutProps) {
   return (
     <main className={["app-shell", "studio-shell", "aurora-shell", className].filter(Boolean).join(" ")}>
       <nav className="app-topbar" aria-label="Navigation principale">
         <StudioBrand />
-        <AppButton className="studio-exit-button" href="/" tone="cream">
+        <AppButton className="studio-exit-button" href={onExit ? undefined : "/"} onClick={onExit} tone="cream">
           <span aria-hidden="true">←</span> {navLabel}
         </AppButton>
       </nav>

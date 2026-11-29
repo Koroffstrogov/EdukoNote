@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { StudioTrack } from "../ui/StudioTrack";
 import { ExercisePageLayout } from "./ExercisePageLayout";
 
-type ChallengeResultViewProps = {
+export type ChallengeResultViewProps = {
   eyebrow: string;
   score: number;
   total: number;
@@ -17,6 +17,7 @@ type ChallengeResultViewProps = {
   onRestart: () => void;
   reward?: ReactNode;
   perfectMessage?: string;
+  onReview?: () => void;
 };
 
 export function ChallengeResultView({
@@ -30,6 +31,7 @@ export function ChallengeResultView({
   onRestart,
   reward,
   perfectMessage = "Cette série est sans faute",
+  onReview,
 }: ChallengeResultViewProps) {
   const heading = getResultHeading(score, total);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -78,15 +80,17 @@ export function ChallengeResultView({
             </div>
             <span className="studio-review-count">{reviewItems.length.toString().padStart(2, "0")}</span>
           </div>
+          {onReview && reviewItems.length > 0 && (
+            <AppButton className="studio-primary-action" tone="plum" onClick={onReview}>
+              Revoir mes notes
+            </AppButton>
+          )}
           {reviewItems.length > 0 ? (
             <ol className="studio-review-list">
               {reviewItems.map((item, index) => (
                 <li key={`${item}-${index}`}>
                   <span className="studio-review-index">{(index + 1).toString().padStart(2, "0")}</span>
                   <span>{item}</span>
-                  <span className="studio-review-mark" aria-hidden="true">
-                    ↺
-                  </span>
                 </li>
               ))}
             </ol>

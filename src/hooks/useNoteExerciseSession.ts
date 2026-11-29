@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AnswerLabel, Clef, NoteId, ReadingZone } from "../domain/notes";
+import { getNotesForClefAndReadingZone, type AnswerLabel, type Clef, type NoteId, type ReadingZone } from "../domain/notes";
 import {
   NOTE_CHALLENGE_LENGTH,
   generateNextQuestion,
@@ -19,8 +19,8 @@ type UseNoteExerciseSessionOptions = {
   progress: ProgressState;
   activeClef: Clef;
   activeReadingZone: ReadingZone;
-  recordNoteAnswer: (noteId: NoteId, isCorrect: boolean) => void;
-  recordRecentNote: (noteId: NoteId) => void;
+  recordNoteAnswer: (noteId: NoteId, isCorrect: boolean, clef: Clef) => void;
+  recordRecentNote: (noteId: NoteId, clef: Clef) => void;
   onChallengeComplete?: (answers: ChallengeAnswer[], sessionId: string) => void;
 };
 
@@ -40,12 +40,14 @@ export function useNoteExerciseSession({
   );
   const questionIndexRef = useRef(1);
   const answeredRef = useRef(false);
-  const previousReadingZoneRef = useRef(activeReadingZone);
+  const fixedSeries = mode === "speed" || mode === "challenge";
   const speedDeadlineAtRef = useRef<number | null>(
     mode === "speed"
       ? Date.now() + secondsToMs(getSpeedTimeLimitSeconds(0))
       : null,
   );
+  const pausedTimeLeftRef = useRef<number | null>(null);
+  const [speedPaused, setSpeedPaused] = useState(false);
   const [question, setQuestion] = useState<QuizQuestion>(() =>
     generateQuestion(null, mode, recentHistoryRef.current, questionIndexRef.current),
   );
@@ -61,8 +63,8 @@ export function useNoteExerciseSession({
   );
   const finishSpeedFailure = useCallback(
     (reason: SpeedFailure["reason"], selectedLabel: AnswerLabel | null) => {
-      recordNoteAnswer(question.note.id, false);
-      recordRecentNote(question.note.id);
+      recordNoteAnswer(question.note.id, false, question.note.clef);
+      recordRecentNote(question.note.id, question.note.clef);
       setSpeedFailure({
         reason,
         noteId: question.note.id,
@@ -74,28 +76,22 @@ export function useNoteExerciseSession({
   );
 
   useEffect(() => {
-    if (previousReadingZoneRef.current === activeReadingZone) {
-      return;
-    }
-    previousReadingZoneRef.current = activeReadingZone;
+    if (fixedSeries || answeredRef.current) return;
+    const clefChanged = question.note.clef !== activeClef;
+    if (!clefChanged && questionReadingZone === activeReadingZone) return;
 
-    // An answered question keeps its correction until Next; replacing an
-    // unanswered question must not record an attempt or update recent history.
-    if ((mode !== "training" && mode !== "review") || answeredRef.current) {
-      return;
-    }
-
-    questionIndexRef.current += 1;
-    setQuestion((currentQuestion) => generateNextQuestion(
-      currentQuestion,
+    if (clefChanged) recentHistoryRef.current = progress.clefs[activeClef].recentHistory;
+    const questionIndex = ++questionIndexRef.current;
+    setQuestion(generateNextQuestion(
+      clefChanged ? null : question,
       recentHistoryRef.current,
-      getQuestionPool(mode, activeClef, progress, activeReadingZone),
+      getExercisePool(mode, activeClef, progress, activeReadingZone),
       mode,
       Math.random,
-      questionIndexRef.current,
+      questionIndex,
     ));
     setQuestionReadingZone(activeReadingZone);
-  }, [activeReadingZone, activeClef, mode, progress]);
+  }, [activeReadingZone, activeClef, fixedSeries, mode, progress, question, questionReadingZone]);
 
   useEffect(() => {
     if (mode !== "speed" || speedFailure) {
@@ -103,24 +99,40 @@ export function useNoteExerciseSession({
     }
 
     const timeLimitMs = secondsToMs(getSpeedTimeLimitSeconds(speedScore));
-    const startedAt = Date.now();
-    const deadlineAt = startedAt + timeLimitMs;
-    let isActive = true;
-
     answeredRef.current = false;
-    speedDeadlineAtRef.current = deadlineAt;
+    if (pausedTimeLeftRef.current === null) {
+      speedDeadlineAtRef.current = Date.now() + timeLimitMs;
+    } else {
+      pausedTimeLeftRef.current = timeLimitMs;
+    }
     setSpeedTimeLeftMs(timeLimitMs);
 
-    const timerId = window.setInterval(() => {
-      const timeLeftMs = Math.max(0, deadlineAt - Date.now());
+    const pause = () => {
+      const deadline = speedDeadlineAtRef.current;
+      if (deadline === null) return;
+      const remaining = answeredRef.current ? timeLimitMs : Math.max(0, deadline - Date.now());
+      pausedTimeLeftRef.current = remaining;
+      speedDeadlineAtRef.current = null;
+      setSpeedTimeLeftMs(remaining);
+      setSpeedPaused(true);
+    };
+    const pauseIfHidden = () => {
+      if (document.visibilityState === "hidden") pause();
+    };
+    window.addEventListener("blur", pause);
+    window.addEventListener("pagehide", pause);
+    document.addEventListener("visibilitychange", pauseIfHidden);
+    pauseIfHidden();
 
-      if (!isActive) {
-        return;
-      }
+    const timerId = window.setInterval(() => {
+      pauseIfHidden();
+      const deadline = speedDeadlineAtRef.current;
+      if (deadline === null || answeredRef.current) return;
+      const timeLeftMs = Math.max(0, deadline - Date.now());
 
       setSpeedTimeLeftMs(timeLeftMs);
 
-      if (timeLeftMs <= 0 && !answeredRef.current) {
+      if (timeLeftMs === 0) {
         answeredRef.current = true;
         finishSpeedFailure("timeout", null);
         window.clearInterval(timerId);
@@ -128,12 +140,11 @@ export function useNoteExerciseSession({
     }, SPEED_TIMER_TICK_MS);
 
     return () => {
-      isActive = false;
       window.clearInterval(timerId);
-
-      if (speedDeadlineAtRef.current === deadlineAt) {
-        speedDeadlineAtRef.current = null;
-      }
+      window.removeEventListener("blur", pause);
+      window.removeEventListener("pagehide", pause);
+      document.removeEventListener("visibilitychange", pauseIfHidden);
+      speedDeadlineAtRef.current = null;
     };
   }, [finishSpeedFailure, mode, question.id, speedFailure, speedScore]);
 
@@ -142,12 +153,13 @@ export function useNoteExerciseSession({
     questionMode: QuizMode,
     recentHistory: NoteId[],
     questionIndex: number,
-    currentProgress = progress,
+    clef = activeClef,
+    zone = activeReadingZone,
   ) {
     return generateNextQuestion(
       previousQuestion,
       recentHistory,
-      getQuestionPool(questionMode, activeClef, currentProgress, activeReadingZone),
+      getExercisePool(questionMode, clef, progress, zone),
       questionMode,
       Math.random,
       questionIndex,
@@ -155,7 +167,9 @@ export function useNoteExerciseSession({
   }
 
   function selectAnswer(answerLabel: AnswerLabel) {
-    if (answeredRef.current) {
+    if (answeredRef.current || (mode === "speed" && (
+      pausedTimeLeftRef.current !== null || document.visibilityState === "hidden"
+    ))) {
       return;
     }
 
@@ -179,7 +193,7 @@ export function useNoteExerciseSession({
     const isCorrect = answerLabel === question.note.answerLabel;
 
     setSelectedAnswerLabel(answerLabel);
-    recordNoteAnswer(question.note.id, isCorrect);
+    recordNoteAnswer(question.note.id, isCorrect, question.note.clef);
 
     if (mode === "challenge") {
       const completedAnswers = [
@@ -205,8 +219,8 @@ export function useNoteExerciseSession({
       return;
     }
 
-    recordNoteAnswer(question.note.id, true);
-    recordRecentNote(question.note.id);
+    recordNoteAnswer(question.note.id, true, question.note.clef);
+    recordRecentNote(question.note.id, question.note.clef);
 
     const nextScore = speedScore + 1;
     const nextHistory = appendToRecentHistory(question.note.id);
@@ -216,29 +230,33 @@ export function useNoteExerciseSession({
     questionIndexRef.current = nextQuestionIndex;
     setSpeedScore(nextScore);
     setQuestion((currentQuestion) =>
-      generateQuestion(currentQuestion, "speed", nextHistory, nextQuestionIndex),
+      generateQuestion(currentQuestion, "speed", nextHistory, nextQuestionIndex, question.note.clef, questionReadingZone),
     );
   }
 
   function nextQuestion() {
     if (!answeredRef.current || challengeFinished) return;
-    recordRecentNote(question.note.id);
+    recordRecentNote(question.note.id, question.note.clef);
 
     if (mode === "challenge" && questionNumber >= NOTE_CHALLENGE_LENGTH) {
       setChallengeFinished(true);
       return;
     }
 
-    const nextHistory = appendToRecentHistory(question.note.id);
+    const clef = fixedSeries ? question.note.clef : activeClef;
+    const zone = fixedSeries ? questionReadingZone : activeReadingZone;
+    const nextHistory = clef === question.note.clef
+      ? appendToRecentHistory(question.note.id)
+      : progress.clefs[clef].recentHistory;
     const nextQuestionIndex = questionIndexRef.current + 1;
 
     recentHistoryRef.current = nextHistory;
     questionIndexRef.current = nextQuestionIndex;
     setQuestion((currentQuestion) =>
-      generateQuestion(currentQuestion, mode, nextHistory, nextQuestionIndex),
+      generateQuestion(currentQuestion, mode, nextHistory, nextQuestionIndex, clef, zone),
     );
     setSelectedAnswerLabel(null);
-    setQuestionReadingZone(activeReadingZone);
+    setQuestionReadingZone(zone);
     answeredRef.current = false;
 
     if (mode === "challenge") {
@@ -258,7 +276,17 @@ export function useNoteExerciseSession({
     resetQuestionState("speed");
     setSpeedScore(0);
     setSpeedFailure(null);
+    pausedTimeLeftRef.current = null;
+    setSpeedPaused(false);
     setSpeedTimeLeftMs(secondsToMs(getSpeedTimeLimitSeconds(0)));
+  }
+
+  function resumeSpeed() {
+    const remaining = pausedTimeLeftRef.current;
+    if (remaining === null || document.visibilityState === "hidden") return;
+    pausedTimeLeftRef.current = null;
+    speedDeadlineAtRef.current = Date.now() + remaining;
+    setSpeedPaused(false);
   }
 
   function resetQuestionState(questionMode: QuizMode) {
@@ -285,11 +313,19 @@ export function useNoteExerciseSession({
     speedFailure,
     speedFinished: speedFailure !== null,
     speedTimeLeftMs,
+    speedPaused,
+    resumeSpeed,
     selectAnswer,
     nextQuestion,
     restartChallenge,
     restartSpeed,
   };
+}
+
+function getExercisePool(mode: QuizMode, clef: Clef, progress: ProgressState, zone: ReadingZone) {
+  const pool = getQuestionPool(mode, clef, progress, zone);
+  // Empty review still needs a placeholder in the selected clef.
+  return pool.length > 0 ? pool : getNotesForClefAndReadingZone(clef, zone);
 }
 
 function secondsToMs(seconds: number): number {

@@ -38,7 +38,9 @@ type NoteExerciseViewProps = {
   onNextQuestion: () => void;
   seriesTitle?: string;
   seriesLength?: number;
+  finalActionLabel?: string;
   hideCorrection?: boolean;
+  onExit?: () => void;
 };
 
 export function NoteExerciseView({
@@ -57,11 +59,13 @@ export function NoteExerciseView({
   onNextQuestion,
   seriesTitle,
   seriesLength = NOTE_CHALLENGE_LENGTH,
+  finalActionLabel = "Voir le score",
   hideCorrection = false,
+  onExit,
 }: NoteExerciseViewProps) {
   const isCorrect = selectedAnswerLabel === question.note.answerLabel;
   const questionTitleRef = useRef<HTMLHeadingElement>(null);
-  const previousQuestionIdRef = useRef(question.id);
+  const previousQuestionIdRef = useRef(onExit ? null : question.id);
   const previousAnswerRef = useRef(selectedAnswerLabel);
   const hasReadingZoneControl = Boolean(readingZoneControl);
 
@@ -80,6 +84,8 @@ export function NoteExerciseView({
       className={`exercise-shell studio-exercise aurora-exercise studio-exercise--notes studio-exercise--${mode}${seriesTitle ? " journey-exercise" : ""}`}
       eyebrow={`${seriesTitle ?? modeLabels[mode]} · ${CLEF_LABELS[activeClef]}${readingZoneControl ? "" : ` · ${READING_ZONE_LABELS[activeReadingZone]}`}`}
       contextAction={readingZoneControl}
+      navLabel={onExit ? "Retour au bilan" : undefined}
+      onExit={onExit}
     >
       {emptyReview ? (
         <section className="empty-review">
@@ -131,7 +137,7 @@ export function NoteExerciseView({
                 </FeedbackCard>}
                 <AppButton className="studio-primary-action" tone="plum" autoFocus onClick={onNextQuestion}>
                   {mode === "challenge" && questionNumber >= seriesLength
-                    ? "Voir le score"
+                    ? finalActionLabel
                     : "Note suivante"}
                 </AppButton>
                 {!isCorrect && !hideCorrection ? (

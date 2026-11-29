@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ChallengeResultView } from "../components/exercise/ChallengeResultView";
+import { NoteSeriesResult } from "../components/exercise/NoteSeriesResult";
 import { ExercisePageLayout } from "../components/exercise/ExercisePageLayout";
 import { NoteExerciseView } from "../components/exercise/NoteExerciseView";
 import { NoteMasteryPanel } from "../components/progress/NoteMasteryPanel";
@@ -8,8 +8,7 @@ import { AppButton } from "../components/ui/AppButton";
 import { AuroraMenuIcon } from "../components/ui/AuroraMenuIcon";
 import { dayNumber } from "../domain/calendar";
 import { JOURNEY_LABELS, type JourneyMode } from "../domain/noteJourney";
-import { noteName } from "../domain/noteMastery";
-import { CLEFS, CLEF_LABELS, READING_ZONES, READING_ZONE_LABELS, getNoteById } from "../domain/notes";
+import { CLEFS, CLEF_LABELS, READING_ZONES, READING_ZONE_LABELS } from "../domain/notes";
 import { useJourneySession } from "../hooks/useJourneySession";
 import { usePracticeDays } from "../hooks/usePracticeDays";
 import { useProgress } from "../hooks/useProgress";
@@ -54,10 +53,9 @@ export function NoteJourneyPage() {
   if (trial?.phase === "result" && trial.result) {
     const result = trial.result;
     const perfect = result.score === result.answers.length;
-    const missed = [...new Set(result.answers.filter((answer) => !answer.isCorrect).map((answer) => answer.noteId))];
-    return <ChallengeResultView eyebrow={`${JOURNEY_LABELS[trial.plan.mode]} · ${CLEF_LABELS[trial.plan.clef]}`} score={result.score} total={result.answers.length}
+    return <NoteSeriesResult eyebrow={`${JOURNEY_LABELS[trial.plan.mode]} · ${CLEF_LABELS[trial.plan.clef]}`} score={result.score} total={result.answers.length}
       resultStates={result.answers.map((answer) => answer.isCorrect)} itemLabel={{ singular: "note trouvée", plural: "notes trouvées" }}
-      reviewTitle="Tes prochaines notes à retrouver" reviewItems={missed.map((id) => noteName(getNoteById(id)))}
+      reviewTitle="Tes prochaines notes à retrouver" answers={result.answers} readingZone={trial.plan.zone} recordNoteAnswer={notes.recordNoteAnswer}
       onRestart={() => session.start(trial.plan.mode, trial.plan.clef, trial.plan.zone)}
       perfectMessage={trial.plan.mode === "exam" && perfect ? "Passeport de lecture obtenu !" : "Cette série est sans faute"}
       reward={<>

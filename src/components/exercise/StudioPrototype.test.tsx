@@ -197,7 +197,7 @@ describe("Aurora Session", () => {
     }));
 
     const onRestart = vi.fn();
-    render(<ResultPage answers={answers} onRestart={onRestart} />);
+    render(<ResultPage answers={answers} onRestart={onRestart} readingZone="full" recordNoteAnswer={vi.fn()} />);
 
     expect(screen.getByText("1 note trouvée sur 10.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Rejouer la série" }));
@@ -214,11 +214,12 @@ describe("Aurora Session", () => {
       isCorrect: true,
     }));
 
-    render(<ResultPage answers={answers} onRestart={vi.fn()} />);
+    render(<ResultPage answers={answers} onRestart={vi.fn()} readingZone="full" recordNoteAnswer={vi.fn()} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Sans faute !" })).toBeTruthy();
     expect(screen.getByText("10 notes trouvées sur 10.")).toBeTruthy();
     expect(screen.getByText("Cette série est sans faute")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revoir mes notes" })).toBeNull();
   });
 
   it("shares the result ticket with the symbol challenge", () => {
