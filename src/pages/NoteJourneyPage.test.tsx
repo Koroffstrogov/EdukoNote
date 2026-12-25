@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoteDefinition } from "../domain/notes";
 import { getNotesForClef } from "../domain/notes";
@@ -27,9 +27,14 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); window.lo
 function playSeries(count: number, missFirst = false, exam = false) {
   for (let i = 0; i < count; i++) {
     const label = screen.getByTestId("displayed-note").getAttribute("data-answer")!;
-    const answer = missFirst && i === 0 ? (label === "Do" ? "Ré" : "Do") : label;
     act(() => { vi.advanceTimersByTime(1000); });
-    fireEvent.click(screen.getByRole("button", { name: answer }));
+    const choices = within(screen.getByLabelText("Réponses proposées"));
+    const correct = choices.getByRole("button", { name: label });
+    const answer = missFirst && i === 0
+      ? choices.getAllByRole("button").find(button => button !== correct)
+      : correct;
+    if (!answer) throw new Error("Aucune réponse incorrecte proposée");
+    fireEvent.click(answer);
     if (exam) {
       expect(screen.getByRole("status").textContent).toContain("Réponse enregistrée");
       expect(screen.queryByText(/C’était|C’est /)).toBeNull();
