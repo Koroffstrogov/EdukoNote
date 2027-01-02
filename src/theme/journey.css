@@ -83,5 +83,40 @@
   .aurora-shell.journey-exercise .app-topbar { margin-bottom: var(--space-2); }
   .aurora-shell.journey-exercise .exercise-layout { gap: var(--space-2); }
   .aurora-shell.journey-exercise .staff-note-svg { max-height: 8rem; }
-  .aurora-shell.journey-exercise .answer-grid .app-button { min-height: var(--touch-target) !important; }
+}
+
+@media (max-width: 47.99rem) and (orientation: portrait) {
+  .aurora-shell.journey-exercise .app-topbar { margin-bottom: var(--space-2); }
+  .aurora-shell.journey-exercise .exercise-layout { gap: var(--space-2); }
+  .journey-exercise .exercise-layout .question-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .journey-exercise .exercise-layout .question-card__title { grid-area: 1 / 1; margin: 0; font-size: 1.125rem; }
+  .journey-exercise .studio-question-progress { min-width: 0; }
+  .journey-exercise .studio-score-card__header {
+    grid-area: 1 / 2;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    justify-content: flex-end;
+  }
+  .journey-exercise .studio-overline { display: none; }
+  .journey-exercise .studio-notation-window { grid-column: 1 / -1; }
+  .aurora-shell.journey-exercise .exercise-layout .exercise-action-panel { padding: var(--space-1); }
+  /* Four notes above three, with no unused touch area on the last row. */
+  .aurora-shell.journey-exercise .answer-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-2);
+  }
+  .aurora-shell.journey-exercise .answer-grid .app-button {
+    flex: 1 0 calc((100% - 3 * var(--space-2)) / 4);
+    min-height: clamp(3.5rem, calc(25vh - 4.5rem), 7rem) !important;
+    min-height: clamp(3.5rem, calc(25svh - 4.5rem), 7rem) !important;
+    font-size: clamp(1.125rem, 5vw, 1.5rem);
+  }
 }

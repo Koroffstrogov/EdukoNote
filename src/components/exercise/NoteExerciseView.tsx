@@ -148,22 +148,19 @@ export function NoteExerciseView({
                 ) : null}
               </div>
             ) : (
-              <>
-                <p className="studio-answer-label">Choisis ta réponse</p>
-                <div className="answer-grid" aria-label="Réponses proposées">
-                  {question.choices.map((choice) => (
-                    <AppButton
-                      key={choice}
-                      className="studio-answer-pad aurora-answer-pad"
-                      tone="cream"
-                      disabled={selectedAnswerLabel !== null}
-                      onClick={() => onAnswer(choice)}
-                    >
-                      {choice}
-                    </AppButton>
-                  ))}
-                </div>
-              </>
+              <div className="answer-grid" role="group" aria-label="Réponses proposées">
+                {question.choices.map((choice) => (
+                  <AppButton
+                    key={choice}
+                    className="studio-answer-pad aurora-answer-pad"
+                    tone="cream"
+                    disabled={selectedAnswerLabel !== null}
+                    onClick={() => onAnswer(choice)}
+                  >
+                    {choice}
+                  </AppButton>
+                ))}
+              </div>
             )}
           </section>
         </div>
